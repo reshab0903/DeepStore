@@ -1,0 +1,120 @@
+{% extends 'inventory/base.html' %}
+{% block content %}
+<div class="row mb-4 align-items-center">
+  <div class="col-md-8">
+    <div class="input-group">
+      <input id="productSearch" placeholder="Search product (e.g. Banana, Wheat, Refined Oil)" class="form-control" />
+      <button id="clearBtn" class="btn btn-outline-secondary">Clear</button>
+    </div>
+    <div class="small text-muted mt-1">Type to see suggestions (autocomplete)</div>
+  </div>
+  
+  <div class="col-md-4 text-end">
+    {% if user.is_authenticated and user.is_staff %}
+      <a href="{% url 'product_create' %}" class="btn btn-success me-2">+ Add Product</a>
+      <a href="{% url 'upload_csv' %}" class="btn btn-secondary">📤 Upload CSV</a>
+    {% endif %}
+  </div>
+</div>
+
+{% if user.is_authenticated %}
+  <div class="text-end mb-3 small text-muted">
+    Logged in as <strong>{{ user.username }}</strong> |
+    <form method="post" action="{% url 'logout' %}" style="display:inline;">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">Logout</button>
+    </form>
+  </div>
+{% else %}
+  <div class="text-end mb-3 small text-muted">
+    <a href="{% url 'login' %}">Login</a> to manage products
+  </div>
+{% endif %}
+
+<div id="searchResult" class="mb-4"></div>
+
+<div class="card shadow-sm">
+  <div class="card-body">
+    <h5 class="card-title mb-3">Product Inventory</h5>
+    <div class="table-responsive">
+      <table class="table table-striped align-middle" id="productTable">
+        <thead class="table-light">
+          <tr>
+            <th>Name</th>
+            <th>Price</th>
+            <th>Unit</th>
+            {% if user.is_authenticated and user.is_staff %}
+              <th>Actions</th>
+            {% endif %}
+          </tr>
+        </thead>
+        <tbody id="productTableBody">
+          {% for p in initial_products %}
+          <tr data-product-id="{{ p.pk }}">
+            <td>{{ p.name }}</td>
+            <td>₹{{ p.price }}</td>
+            <td>{{ p.unit }}</td>
+            {% if user.is_authenticated and user.is_staff %}
+              <td>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'product_update' p.pk %}">Edit</a>
+                <form method="post" action="{% url 'product_delete' p.pk %}" style="display:inline-block;">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+          {% empty %}
+          <tr><td colspan="4" class="text-center text-muted">No products yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function(){
+  $("#productSearch").autocomplete({
+    source: "/autocomplete/",
+    minLength: 1,
+    select: function(event, ui) {
+      // Remove previous search result row if exists
+      $("#productTableBody").find(".search-result-row").remove();
+
+      let actions = "";
+      {% if user.is_authenticated and user.is_staff %}
+        actions = `<a class="btn btn-sm btn-outline-primary" href="/edit/${ui.item.id}/">Edit</a>
+                   <form method="post" action="/delete/${ui.item.id}/" style="display:inline-block;">
+                     {% csrf_token %}
+                     <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+                   </form>`;
+      {% endif %}
+
+      // Append selected product to table
+      $("#productTableBody").append(`
+        <tr class="search-result-row" data-product-id="${ui.item.id}">
+          <td>${ui.item.value}</td>
+          <td>₹${ui.item.price}</td>
+          <td>${ui.item.unit}</td>
+          ${actions ? `<td>${actions}</td>` : ''}
+        </tr>
+      `);
+
+      $("#searchResult").html(
+        '<div class="alert alert-info mt-2">Selected: <strong>'+ui.item.value+'</strong> — '+ui.item.label+'</div>'
+      );
+    }
+  });
+
+  $("#clearBtn").on('click', function(){
+    $("#productSearch").val('');
+    $("#searchResult").html('');
+    // Optional: remove dynamically added rows
+    $("#productTableBody").find(".search-result-row").remove();
+  });
+});
+</script>
+{% endblock %}

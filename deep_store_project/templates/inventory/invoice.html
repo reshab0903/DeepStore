@@ -1,0 +1,171 @@
+{% extends 'inventory/base.html' %}
+
+{% block content %}
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="card-title mb-3">Invoice</h5>
+
+    <!-- Customer and Date -->
+    <div class="row mb-3 print-info">
+      <div class="col-12 col-md-6 mb-2">
+        <label>Customer Name</label>
+        <input type="text" id="customerName" class="form-control" placeholder="Enter customer name">
+      </div>
+      <div class="col-12 col-md-6 mb-2">
+        <label>Date & Time</label>
+        <input type="datetime-local" id="invoiceDate" class="form-control"
+               value="{{ today|date:'Y-m-d\\TH:i' }}">
+      </div>
+    </div>
+
+    <!-- Printable Customer Info -->
+    <div class="d-none d-print-block mb-3">
+      <p><strong>Customer Name:</strong> <span id="printCustomerName"></span></p>
+      <p><strong>Date & Time:</strong> <span id="printInvoiceDate"></span></p>
+    </div>
+
+    <!-- Add Product -->
+    <div class="mb-3 no-print">
+      <label>Add Product</label>
+      <input type="text" id="productSearch" class="form-control" placeholder="Search product...">
+    </div>
+
+    <!-- Invoice Table -->
+    <div class="table-responsive">
+      <table class="table table-striped table-bordered align-middle" id="invoiceTable" style="min-width:700px;">
+        <thead class="table-light">
+          <tr>
+            <th>Product</th>
+            <th>Unit</th>
+            <th>Quantity</th>
+            <th>Price</th>
+            <th>Line Total</th>
+            <th>Status</th>
+            <th class="no-print">Packed</th>
+            <th class="no-print">Pending</th>
+            <th class="no-print">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Rows added dynamically -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Total & Print -->
+    <div class="mt-3 d-flex justify-content-between align-items-center flex-column flex-md-row">
+      <button class="btn btn-primary mb-2 mb-md-0 no-print" onclick="window.print()">Print Invoice</button>
+      <strong>Total: ₹<span id="totalAmount">0.00</span></strong>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+$(function() {
+    // Autocomplete for product
+    $("#productSearch").autocomplete({
+        source: "/autocomplete/",
+        minLength: 1,
+        select: function(event, ui) {
+            addProductRow(ui.item);
+            $("#productSearch").val('');
+            return false;
+        }
+    });
+
+    function addProductRow(item) {
+        let row = `
+        <tr data-price="${item.price}">
+            <td class="productName" style="min-width:120px;">${item.value}</td>
+            <td>${item.unit}</td>
+            <td><input type="number" class="form-control qtyInput" value="1" min="1" step="1" style="width:70px;"></td>
+            <td><input type="number" class="form-control priceInput" value="${item.price}" step="0.01" style="width:90px;"></td>
+            <td class="lineTotal">0.00</td>
+            <td class="statusCell"></td>
+            <td class="text-center no-print"><input type="checkbox" class="packedCheck"></td>
+            <td class="text-center no-print"><input type="checkbox" class="pendingCheck"></td>
+            <td class="no-print"><button class="btn btn-sm btn-danger removeRow">Remove</button></td>
+        </tr>`;
+        $("#invoiceTable tbody").append(row);
+        updateTotal();
+        updateStatus();
+    }
+
+    // Remove row
+    $("#invoiceTable").on('click', '.removeRow', function() {
+        $(this).closest('tr').remove();
+        updateTotal();
+    });
+
+    // Update strike-through and status label
+    $("#invoiceTable").on('change', '.packedCheck, .pendingCheck', updateStatus);
+    $("#invoiceTable").on('input', '.priceInput, .qtyInput', updateTotal);
+
+    function updateStatus() {
+        $("#invoiceTable tbody tr").each(function() {
+            let packed = $(this).find('.packedCheck').is(':checked');
+            let pending = $(this).find('.pendingCheck').is(':checked');
+
+            let productName = $(this).find('.productName');
+            let statusCell = $(this).find('.statusCell');
+
+            if (packed) {
+                productName.css('text-decoration', 'line-through');
+            } else {
+                productName.css('text-decoration', 'none');
+            }
+
+            let labels = [];
+            if (packed) labels.push('Packed');
+            if (pending) labels.push('Pending');
+            statusCell.text(labels.join(', '));
+        });
+    }
+
+    function updateTotal() {
+        let total = 0;
+        $("#invoiceTable tbody tr").each(function() {
+            let price = parseFloat($(this).find('.priceInput').val()) || 0;
+            let qty = parseFloat($(this).find('.qtyInput').val()) || 1;
+            let lineTotal = price * qty;
+            $(this).find('.lineTotal').text(lineTotal.toFixed(2));
+            total += lineTotal;
+        });
+        $("#totalAmount").text(total.toFixed(2));
+    }
+
+    // Before print
+    window.onbeforeprint = function() {
+        $(".no-print input[type=checkbox]").hide();
+
+        // Populate printable fields
+        $("#printCustomerName").text($("#customerName").val());
+        const dateVal = $("#invoiceDate").val();
+        const formattedDate = new Date(dateVal).toLocaleString('en-IN', {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+        });
+        $("#printInvoiceDate").text(formattedDate);
+    };
+});
+</script>
+
+<style>
+@media print {
+    body { margin:0; font-size:12pt; }
+    .no-print { display:none !important; }
+    table, th, td { border:1px solid black; border-collapse:collapse; }
+    th, td { padding:4px; }
+    input { border:none; background:transparent; pointer-events:none; }
+    h5.card-title { font-size: 1.2rem; margin-bottom: 1rem; }
+    .d-print-block p { margin: 0 0 6px; }
+}
+
+@media (max-width:767px){
+    #invoiceTable td input { width: 100% !important; }
+    #invoiceTable { font-size: 0.9rem; }
+}
+</style>
+{% endblock %}

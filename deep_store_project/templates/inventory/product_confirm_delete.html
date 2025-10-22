@@ -1,0 +1,13 @@
+{% extends 'inventory/base.html' %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <h5 class="card-title">Delete Product</h5>
+    <p>Are you sure you want to delete <strong>{{ product.name }}</strong>?</p>
+    <form method="post">{% csrf_token %}
+      <button class="btn btn-danger" type="submit">Yes, delete</button>
+      <a href="/" class="btn btn-secondary">Cancel</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

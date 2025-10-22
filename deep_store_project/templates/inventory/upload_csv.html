@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <h5 class="card-title">Upload CSV</h5>
+    {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}
+      <div class="mb-3">
+        <label class="form-label">CSV file (name,price,unit)</label>
+        <input type="file" name="file" class="form-control" accept=".csv" />
+      </div>
+      <button class="btn btn-primary" type="submit">Upload</button>
+      <a href="/" class="btn btn-secondary">Back</a>
+    </form>
+    <hr>
+    <div class="small text-muted">Example CSV rows: <code>Banana,50,dozen</code></div>
+  </div>
+</div>
+{% endblock %}

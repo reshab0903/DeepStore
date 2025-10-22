@@ -1,0 +1,1 @@
+Static files live here. Using Bootstrap & jQuery UI via CDN in templates.
